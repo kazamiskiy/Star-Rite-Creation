@@ -1,0 +1,886 @@
+
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IPA Formant Synthesizer</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+
+:root{
+    --bg:#0b0c10;
+    --surface:#13151b;
+    --border:#232738;
+    --border-hl:#3a4263;
+    --text:#c5cad3;
+    --text-dim:#6b7394;
+    --text-bright:#eef0f6;
+    --accent:#1bfaf5;
+    --accent2:#50fc75;
+    --accent3:#1afa6c;
+    --danger:#f55b5b;
+    --warn:#f5c45b;
+    
+    --mono:'JetBrains Mono','Fira Code','Menlo',monospace;
+    --sans:'Segoe UI','Noto Sans JP','Hiragino Sans',sans-serif
+}
+
+body{
+    font-family:var(--sans);
+    background:var(--bg);
+    color:var(--text);
+    min-height:100vh;font-size:14px
+}
+    
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-thumb{background:var(--border-hl);border-radius:3px}
+
+header{
+    padding:14px 20px;
+    border-bottom:1px solid var(--border);
+    display:flex;
+    align-items:center;
+    gap:14px;flex-wrap:wrap
+}
+
+header h1{
+    font-size:17px;
+    font-weight:700;
+    color:var(--text-bright)
+}
+
+header h1 span{
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;
+    -webkit-text-fill-color:transparent
+}
+
+.badge{
+    font-size:10px;
+    padding:2px 8px;
+    border-radius:99px;
+    border:1px solid var(--border-hl);
+    color:var(--text-dim);
+    font-family:var(--mono)
+}
+
+main{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:0;height:calc(100vh - 52px)
+}
+
+@media(max-width:900px){
+    main{
+        grid-template-columns:1fr;
+        height:auto
+    }
+}
+
+.col{
+    padding:18px;
+    overflow-y:auto
+}
+
+.col-left{
+    border-right:1px solid var(--border)
+}
+
+.section{
+    margin-bottom:18px
+}
+
+.section-head{
+    font-size:10px;
+    font-weight:600;
+    color:var(--text-dim);
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    margin-bottom:7px;
+    display:flex;align-items:center;
+    gap:6px
+}
+
+.section-head::before{
+    content:'';
+    width:3px;
+    height:10px;
+    border-radius:2px;
+    background:var(--accent)
+}
+
+textarea,input[type=text],select{
+    width:100%;
+    padding:9px 11px;
+    font-family:var(--mono);
+    font-size:13px;
+    background:var(--bg);
+    border:1px solid var(--border);
+    border-radius:6px;
+    color:var(--text-bright);
+    resize:vertical;
+    outline:none;
+    transition:border .15s
+}
+
+textarea:focus,input:focus,select:focus{
+    border-color:var(--accent)
+}
+
+textarea{
+    min-height:70px
+}
+
+select{
+    cursor:pointer;
+    -webkit-appearance:none
+}
+
+.btn{
+    padding:7px 14px;
+    font-size:12px;
+    font-weight:600;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+    font-family:var(--sans);
+    transition:all .15s;
+    display:inline-flex;
+    align-items:center;
+    gap:5px
+}
+.btn:hover{
+    transform:translateY(-1px);
+    filter:brightness(1.1)
+}
+.btn:active{
+    transform:translateY(0)
+}
+.btn:disabled{
+    opacity:.4;
+    cursor:not-allowed;
+    transform:none
+}
+
+
+.btn-play{
+    background:var(--accent);
+    color:#fff
+}
+.btn-stop{
+    background:var(--danger);
+    color:#fff
+}
+.btn-save{
+    background:var(--accent3);
+    color:#0b0c10
+}
+.btn-ghost{
+    background:transparent;
+    border:1px solid var(--border-hl);
+    color:var(--text)
+}
+.btn-row
+{display:flex;gap:7px;
+flex-wrap:wrap;
+margin-top:8px
+}
+
+.slider-row{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:7px
+}
+.slider-row label{
+    flex:0 0 90px;
+    font-size:11px;
+    color:var(--text-dim)
+}
+.slider-row input[type=range]{
+    flex:1;
+    height:4px;
+    -webkit-appearance:none;
+    background:var(--border);
+    border-radius:2px;
+    outline:none
+}
+.slider-row input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:13px;
+    height:13px;
+    background:var(--accent);
+    border-radius:50%;
+    cursor:pointer
+}
+.slider-row .val{
+    flex:0 0 55px;
+    text-align:right;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--accent)
+}
+
+.drop-zone{
+    border:2px dashed var(--border-hl);
+    border-radius:8px;
+    padding:18px;
+    text-align:center;
+    cursor:pointer;
+    transition:all .2s;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:4px
+}
+.drop-zone:hover,.drop-zone.drag-over{
+    border-color:var(--accent);
+    background:rgba(91,138,245,.05)
+}
+.drop-zone p{
+    font-size:11px;
+    color:var(--text-dim)
+}.drop-zone .icon{
+    font-size:18px;
+    opacity:.5
+}
+
+.tag-list{
+    display:flex;
+    flex-wrap:wrap;
+    gap:3px;
+    margin-top:5px
+}
+.tag{
+    font-size:10px;
+    padding:2px 7px;
+    border-radius:99px;
+    font-family:var(--mono);
+    border:1px solid var(--border);
+    color:var(--text-dim);
+    cursor:pointer;
+    transition:.15s
+}
+.tag:hover{
+    border-color:var(--accent);
+    color:var(--text-bright)
+}
+
+#status-bar{
+    padding:7px 10px;
+    border-radius:6px;
+    font-family:var(--mono);
+    font-size:11px;
+    background:rgba(0,0,0,.3);
+    color:var(--text-dim);
+    margin-top:8px
+}
+
+.progress{
+    width:100%;
+    height:3px;
+    background:var(--border);
+    border-radius:2px;
+    margin-top:4px;
+    overflow:hidden
+}
+
+.progress-fill{
+    height:100%;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    border-radius:2px;
+    transition:width .1s
+}
+
+.ipa-preview{
+    font-family:var(--mono);
+    font-size:12px;
+    padding:8px 10px;
+    background:rgba(0,0,0,.3);
+    border-radius:6px;
+    min-height:30px;
+    color:var(--accent2);
+    word-break:break-all;
+    margin-top:7px;
+    border:1px solid var(--border)
+}
+
+.log{
+    font-family:var(--mono);
+    font-size:10px;
+    color:var(--text-dim);
+    max-height:160px;
+    overflow-y:auto;
+    background:rgba(0,0,0,.3);
+    border-radius:6px;
+    padding:8px;
+    line-height:1.6;
+    white-space:pre-wrap
+}
+
+.loaded-files{
+    display:flex;
+    flex-wrap:wrap;
+    gap:5px;
+    margin-top:7px
+}
+
+.file-chip{
+    font-size:10px;
+    padding:3px 9px;
+    border-radius:99px;
+    background:rgba(91,138,245,.12);
+    color:var(--accent);
+    font-family:var(--mono)
+}
+.waveform-canvas{
+    width:100%;
+    height:70px;
+    background:rgba(0,0,0,.3);
+    border-radius:6px;
+    margin-top:8px
+}
+
+.grid-2{
+    display:grid;
+    grid-template-columns:1fr 1fr;gap:8px
+}
+@media(max-width:600px){
+    .grid-2{
+        grid-template-columns:1fr
+    }
+}
+
+.eval{
+    margin-top:16px;
+    padding:14px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    background:rgba(91,138,245,.02)
+}
+
+.eval h3{
+    font-size:12px;
+    font-weight:600;
+    color:var(--accent);
+    margin-bottom:8px
+}
+
+.eval p{
+    font-size:11px;
+    line-height:1.65;
+    color:var(--text)
+}
+.pro{
+    color:var(--accent3)
+}
+.con{
+    color:var(--warn)
+}
+
+label.small{
+    display:block;
+    font-size:11px;
+    color:var(--text-dim);
+    margin-bottom:3px
+}
+
+</style>
+</head>
+
+<body>
+    <header>
+        <h1><span>IPA Formant Synthesizer[mimaV1]</span></h1>
+        <span class="badge">v2.0 Klatt + 藤崎モデル</span>
+        <span class="badge" id="phoneme-count" style="margin-left:auto">--</span>
+    </header>
+<main>
+<div class="col col-left">
+    <div class="section">
+        <div class="section-head">データ読込</div>
+        <div class="grid-2">
+        <div><div class="drop-zone" id="drop-data" onclick="document.getElementById('file-data').click()"><div class="icon">📦</div><p>data.json</p></div><input type="file" id="file-data" accept=".json" hidden></div>
+        <div><div class="drop-zone" id="drop-lang" onclick="document.getElementById('file-lang').click()"><div class="icon">🌐</div><p>lang-*.json</p></div><input type="file" id="file-lang" accept=".json" hidden></div>
+        </div>
+        <div class="loaded-files" id="loaded-files"></div>
+    </div>
+    <div class="section">
+        <div class="section-head">入力</div>
+        <label class="small">入力モード</label>
+        <select id="input-mode"><option value="ipa">IPA直接入力 (スペース区切り)</option><option value="text">テキスト入力 (言語JSON使用)</option></select>
+        <div style="margin-top:8px"><label class="small" id="input-label">IPA記号列</label>
+        <textarea id="input-text" placeholder="k o n n i tɕ i w a">k o n n i tɕ i w a</textarea></div>
+        <div class="ipa-preview" id="ipa-preview">k o n n i tɕ i w a</div>
+    </div>
+    <div class="section">
+        <div class="section-head">プリセット</div>
+        <div class="tag-list" id="presets">
+            <span class="tag" data-ipa="a i ɯ e o">あいうえお</span>
+            <span class="tag" data-ipa="k a k i k ɯ k e k o">かきくけこ</span>
+            <span class="tag" data-ipa="s a ʃ i s ɯ s e s o">さしすせそ</span>
+            <span class="tag" data-ipa="h ɛ l oʊ">hello</span>
+            <span class="tag" data-ipa="k o n n i tɕ i w a">こんにちは</span>
+        </div>
+    </div>
+    <div class="section">
+        <div class="section-head">パラメータ</div>
+        <div class="slider-row"><label>F0</label><input type="range" id="p-f0" min="50" max="400" value="120"><span class="val" id="v-f0">120Hz</span></div>
+        <div class="slider-row"><label>母音長</label><input type="range" id="p-vdur" min="50" max="500" step="10" value="150"><span class="val" id="v-vdur">150ms</span></div>
+        <div class="slider-row"><label>子音長</label><input type="range" id="p-cdur" min="30" max="300" step="5" value="80"><span class="val" id="v-cdur">80ms</span></div>
+        <div class="slider-row"><label>遷移時間</label><input type="range" id="p-trans" min="10" max="100" step="5" value="40"><span class="val" id="v-trans">40ms</span></div>
+        <div class="slider-row"><label>音量</label><input type="range" id="p-vol" min="0" max="100" value="60"><span class="val" id="v-vol">0.60</span></div>
+    </div>
+    <div class="btn-row">
+        <button class="btn btn-play" id="btn-play">▶ 合成 &amp; 再生</button>
+        <button class="btn btn-stop" id="btn-stop" disabled>⏹ 停止</button>
+        <button class="btn btn-save" id="btn-save" disabled>💾 WAV保存</button>
+    </div>
+    <div id="status-bar">待機中</div>
+    <div class="progress"><div class="progress-fill" id="progress" style="width:0%"></div></div>
+    <canvas class="waveform-canvas" id="waveform" height="70"></canvas>
+</div>
+    <div class="col">
+    <div class="section"><div class="section-head">合成ログ</div><div class="log" id="log">IPA Formant Synthesizer ready.
+    data.json / lang-*.json を読み込んでください。
+    （デフォルト音素データベースは内蔵済み）</div></div>
+        <div class="section"><div class="section-head">読込済み音素</div>
+        <div id="phoneme-table" style="max-height:180px;overflow-y:auto">
+        <div class="tag-list" id="vowel-tags"></div>
+        <div class="tag-list" id="cons-tags" style="margin-top:5px"></div>
+    </div></div>
+    <div class="eval">
+        <h3> lang-.json 多言語システム評価</h3>
+        <p><strong class="pro">このシステムの長所:</strong></p>
+        <p>• <strong>関心の分離が明確</strong> — 音響エンジン(data.json)と正書法→IPA変換(lang-*.json)が独立</p>
+        <p>• <strong>多言語対応が容易</strong> — lang-en.json等を追加するだけで新言語に対応可能</p>
+        <p>• <strong>コミュニティ拡張性</strong> — JSONなので誰でも新言語の変換表を作成可能</p>
+        <p>• <strong>軽量・オフライン</strong> — 数KBのJSON。NLPモデル不要</p>
+        <p style="margin-top:8px"><strong class="con">現状の課題:</strong></p>
+        <p>• <strong>文脈依存の発音変化</strong> — 日本語「ん」は後続音で[n/m/ŋ]に変化。postProcessで部分対応可能だが限界あり → <em>優先度付きルールチェーン推奨</em></p>
+        <p>• <strong>アクセント・声調</strong> — 中国語声調、日本語ピッチアクセントはIPAだけでは不十分 → <em>prosodicRulesの追加が有効</em></p>
+        <p>• <strong>綴りの曖昧性</strong> — 英語等は正書法→IPA変換が非自明 → <em>辞書ベース必要。規則的言語(日本語,スペイン語等)に最適</em>(これは今後の目標でもある)</p>
+        <p>• <strong>最長一致パーサー</strong> — 拗音等のマルチグラフ処理にルールキー長さ降順ソートが必要（本実装で対応済み）</p>
+        <p style="margin-top:8px"><strong>総合: 実用的で拡張性の高い良いアーキテクチャ。</strong>音韻規則が明確な言語では辞書不要で高精度変換が可能。</p>
+    </div>
+    </div>
+</main>
+
+<!-- ================== -->
+<!--  HTML本文ここまで  -->
+<!-- ================== -->
+
+<script>
+// ============================================================
+// FORMANT SYNTH ENGINE (MADE BY YUKI)
+// ============================================================
+class Resonator {
+  constructor(sr){this.sr=sr;this.y1=0;this.y2=0;this.a=0;this.b=0;this.c=0;}
+  set(f,bw){const piT=Math.PI/this.sr;this.c=-(Math.exp(-piT*bw)**2);this.b=2*Math.exp(-piT*bw)*Math.cos(2*piT*f);this.a=1-this.b-this.c;}
+  tick(x){const y=this.a*x+this.b*this.y1+this.c*this.y2;this.y2=this.y1;this.y1=y;return y;}
+  reset(){this.y1=this.y2=0;}
+}
+class GlottalSource {
+  constructor(sr){this.sr=sr;this.phase=0;this.oq=0.6;this.sq=2;}
+  gen(f0,voicing=1,asp=0){
+    let out=0;
+    if(voicing>0.001){
+      const period=this.sr/f0,t=this.phase/period,te=this.oq,tp=te/(1+this.sq);
+      let g=0;
+      if(t<=tp)g=0.5*(1-Math.cos(Math.PI*t/tp));
+      else if(t<=te)g=Math.cos((t-tp)/(te-tp)*Math.PI*0.5);
+      else if(t<=te+0.15)g=-0.3*Math.exp(-5*(t-te)/0.15);
+      out+=g*voicing;
+      this.phase++;if(this.phase>=period)this.phase-=period;
+    }
+    if(asp>0.001)out+=(Math.random()*2-1)*asp*0.3;
+    return out;
+  }
+  reset(){this.phase=0;}
+}
+
+class FormantEngine {
+  constructor(sr=44100){
+    this.sr=sr;this.nf=5;
+    this.glottal=new GlottalSource(sr);
+    this.cascade=Array.from({length:5},()=>new Resonator(sr));
+    this.parallel=Array.from({length:5},()=>new Resonator(sr));
+    this.pAmp=[1,.7,.4,.2,.1];
+    this.fricFilter=new Resonator(sr);this.fricFilter.set(4000,2000);
+    this.dcX=0;this.dcY=0;this.radPrev=0;
+    // smoothers
+    this.fFreq=[500,1500,2500,3500,4500];this.fBW=[80,100,120,150,200];
+    this.tFreq=[...this.fFreq];this.tBW=[...this.fBW];
+    this.f0=120;this.tf0=120;this.voicing=1;this.tVoicing=1;
+    this.asp=0;this.tAsp=0;this.fric=0;this.tFric=0;this.vol=0.5;
+    this.rate=0.005;
+  }
+  lerp(c,t){return c+(t-c)*this.rate;}
+  setVowel(v){this.tFreq[0]=v.f1;this.tFreq[1]=v.f2;this.tFreq[2]=v.f3;this.tFreq[3]=v.f4;this.tFreq[4]=(v.f4||3500)+1000;this.tBW[0]=v.bw1||80;this.tBW[1]=v.bw2||100;this.tBW[2]=v.bw3||120;this.tBW[3]=v.bw4||150;this.tBW[4]=200;}
+  setVowelNow(v){this.setVowel(v);for(let i=0;i<5;i++){this.fFreq[i]=this.tFreq[i];this.fBW[i]=this.tBW[i];this.cascade[i].set(this.fFreq[i],this.fBW[i]);this.parallel[i].set(this.fFreq[i],this.fBW[i]);}}
+  setFricFilter(c,bw){this.fricFilter.set(c,bw);}
+  tick(){
+    this.f0=this.lerp(this.f0,this.tf0);
+    this.voicing=this.lerp(this.voicing,this.tVoicing);
+    this.asp=this.lerp(this.asp,this.tAsp);
+    this.fric=this.lerp(this.fric,this.tFric);
+    for(let i=0;i<5;i++){
+      this.fFreq[i]=this.lerp(this.fFreq[i],this.tFreq[i]);
+      this.fBW[i]=this.lerp(this.fBW[i],this.tBW[i]);
+      this.cascade[i].set(this.fFreq[i],this.fBW[i]);
+      this.parallel[i].set(this.fFreq[i],this.fBW[i]);
+    }
+    let g=this.glottal.gen(this.f0,this.voicing,this.asp);
+    let cas=g;for(let i=0;i<5;i++)cas=this.cascade[i].tick(cas);
+    let par=0;
+    if(this.fric>0.001){
+      const n=Math.random()*2-1,fn=this.fricFilter.tick(n);
+      for(let i=0;i<5;i++){const s=i%2===0?1:-1;par+=s*this.pAmp[i]*this.parallel[i].tick(fn);}
+      par*=this.fric;
+    }
+    let out=cas+par;
+    // radiation
+    const rad=out-this.radPrev;this.radPrev=out;out=rad;
+    // dc block
+    const dc=out-this.dcX+0.995*this.dcY;this.dcX=out;this.dcY=dc;out=dc;
+    return out*this.vol;
+  }
+  synth(n){const b=new Float64Array(n);for(let i=0;i<n;i++)b[i]=this.tick();return b;}
+  reset(){this.glottal.reset();this.cascade.forEach(r=>r.reset());this.parallel.forEach(r=>r.reset());this.dcX=this.dcY=this.radPrev=0;}
+}
+
+// ============================================================
+// IPA PARSER & SEQUENCE SYNTH
+// ============================================================
+let DB = null; // loaded phoneme database
+let LANG = null; // loaded language rules
+
+function loadDefaultDB(){
+  // Minimal default — full DB loaded from data.json
+  DB = {vowels:{},consonants:{},affricates:{},diphthongs:{}};
+  // embed most-used phonemes
+  const v={
+    "i":{f1:270,f2:2300,f3:3000,f4:3500,bw1:60,bw2:90,bw3:120,bw4:150},
+    "e":{f1:400,f2:2000,f3:2600,f4:3500,bw1:70,bw2:90,bw3:120,bw4:150},
+    "a":{f1:750,f2:1400,f3:2500,f4:3400,bw1:90,bw2:110,bw3:130,bw4:150},
+    "o":{f1:450,f2:800,f3:2500,f4:3400,bw1:70,bw2:100,bw3:120,bw4:150},
+    "u":{f1:300,f2:800,f3:2300,f4:3300,bw1:60,bw2:90,bw3:120,bw4:150},
+    "ɯ":{f1:350,f2:1500,f3:2300,f4:3300,bw1:65,bw2:100,bw3:120,bw4:150},
+    "ɛ":{f1:550,f2:1800,f3:2500,f4:3400,bw1:80,bw2:100,bw3:120,bw4:150},
+    "ə":{f1:500,f2:1500,f3:2500,f4:3400,bw1:80,bw2:110,bw3:120,bw4:150},
+    "ɪ":{f1:400,f2:1900,f3:2550,f4:3400,bw1:70,bw2:100,bw3:120,bw4:150},
+    "ʊ":{f1:450,f2:1000,f3:2400,f4:3300,bw1:70,bw2:100,bw3:120,bw4:150},
+    "ɔ":{f1:600,f2:900,f3:2500,f4:3400,bw1:80,bw2:100,bw3:130,bw4:150},
+  };
+  const c={
+    "p":{type:"stop",voiced:false,f2Locus:700,burstFreq:500,burstBW:600,vot:30,noiseCenter:0,noiseBW:0,noiseAmp:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "b":{type:"stop",voiced:true,f2Locus:700,burstFreq:500,burstBW:600,vot:0,noiseCenter:0,noiseBW:0,noiseAmp:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "t":{type:"stop",voiced:false,f2Locus:1800,burstFreq:4000,burstBW:2000,vot:40,noiseCenter:0,noiseBW:0,noiseAmp:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "d":{type:"stop",voiced:true,f2Locus:1800,burstFreq:4000,burstBW:2000,vot:0,noiseCenter:0,noiseBW:0,noiseAmp:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "k":{type:"stop",voiced:false,f2Locus:0,burstFreq:1500,burstBW:1200,vot:50,noiseCenter:0,noiseBW:0,noiseAmp:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "g":{type:"stop",voiced:true,f2Locus:0,burstFreq:1500,burstBW:1200,vot:0,noiseCenter:0,noiseBW:0,noiseAmp:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "m":{type:"nasal",voiced:true,f2Locus:700,nasalF1:250,nasalF2:900,nasalF3:2200,nasalBW:100,burstFreq:0,burstBW:0,vot:0,noiseCenter:0,noiseBW:0,noiseAmp:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "n":{type:"nasal",voiced:true,f2Locus:1700,nasalF1:250,nasalF2:1400,nasalF3:2500,nasalBW:100,burstFreq:0,burstBW:0,vot:0,noiseCenter:0,noiseBW:0,noiseAmp:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "ŋ":{type:"nasal",voiced:true,f2Locus:0,nasalF1:250,nasalF2:1900,nasalF3:2500,nasalBW:100,burstFreq:0,burstBW:0,vot:0,noiseCenter:0,noiseBW:0,noiseAmp:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "ɲ":{type:"nasal",voiced:true,f2Locus:2000,nasalF1:250,nasalF2:1700,nasalF3:2700,nasalBW:100,burstFreq:0,burstBW:0,vot:0,noiseCenter:0,noiseBW:0,noiseAmp:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "s":{type:"fricative",voiced:false,f2Locus:1800,noiseCenter:6500,noiseBW:2500,noiseAmp:.5,burstFreq:0,burstBW:0,vot:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "z":{type:"fricative",voiced:true,f2Locus:1800,noiseCenter:6000,noiseBW:2200,noiseAmp:.4,burstFreq:0,burstBW:0,vot:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "ʃ":{type:"fricative",voiced:false,f2Locus:2000,noiseCenter:3500,noiseBW:2000,noiseAmp:.5,burstFreq:0,burstBW:0,vot:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "h":{type:"fricative",voiced:false,f2Locus:0,noiseCenter:1500,noiseBW:3000,noiseAmp:.25,burstFreq:0,burstBW:0,vot:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "ç":{type:"fricative",voiced:false,f2Locus:2200,noiseCenter:3000,noiseBW:2000,noiseAmp:.35,burstFreq:0,burstBW:0,vot:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "ɸ":{type:"fricative",voiced:false,f2Locus:700,noiseCenter:3000,noiseBW:3000,noiseAmp:.25,burstFreq:0,burstBW:0,vot:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "f":{type:"fricative",voiced:false,f2Locus:1000,noiseCenter:7500,noiseBW:4000,noiseAmp:.3,burstFreq:0,burstBW:0,vot:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "v":{type:"fricative",voiced:true,f2Locus:1000,noiseCenter:7000,noiseBW:3500,noiseAmp:.25,burstFreq:0,burstBW:0,vot:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,approxF1:0,approxF2:0,approxF3:0,tapMs:0},
+    "w":{type:"approximant",voiced:true,f2Locus:700,approxF1:300,approxF2:700,approxF3:2300,burstFreq:0,burstBW:0,vot:0,noiseCenter:0,noiseBW:0,noiseAmp:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,tapMs:0},
+    "j":{type:"approximant",voiced:true,f2Locus:2200,approxF1:280,approxF2:2200,approxF3:3000,burstFreq:0,burstBW:0,vot:0,noiseCenter:0,noiseBW:0,noiseAmp:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,tapMs:0},
+    "ɾ":{type:"tap",voiced:true,f2Locus:1400,approxF1:350,approxF2:1400,approxF3:2500,tapMs:25,burstFreq:0,burstBW:0,vot:0,noiseCenter:0,noiseBW:0,noiseAmp:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0},
+    "l":{type:"lateral",voiced:true,f2Locus:1100,approxF1:350,approxF2:1100,approxF3:2800,burstFreq:0,burstBW:0,vot:0,noiseCenter:0,noiseBW:0,noiseAmp:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,tapMs:0},
+    "ɹ":{type:"approximant",voiced:true,f2Locus:1300,approxF1:350,approxF2:1300,approxF3:1600,burstFreq:0,burstBW:0,vot:0,noiseCenter:0,noiseBW:0,noiseAmp:0,nasalF1:0,nasalF2:0,nasalF3:0,nasalBW:0,tapMs:0},
+  };
+  const af={"ts":{stop:"t",fricative:"s"},"dz":{stop:"d",fricative:"z"},"tʃ":{stop:"t",fricative:"ʃ"},"dʒ":{stop:"d",fricative:"ʒ"},"tɕ":{stop:"t",fricative:"ç"},"dʑ":{stop:"d",fricative:"ʝ"}};
+  const di={"oʊ":{start:"o",end:"ʊ"},"aɪ":{start:"a",end:"ɪ"},"eɪ":{start:"e",end:"ɪ"}};
+  DB={vowels:v,consonants:c,affricates:af,diphthongs:di};
+}
+loadDefaultDB();
+
+function parseIPA(input){
+  const tokens=[];let i=0;const s=input.trim();
+  while(i<s.length){
+    if(/\s/.test(s[i])){i++;continue;}
+    if(s[i]==='_'||s[i]==='#'){tokens.push({sym:'_',kind:'silence'});i++;continue;}
+    let matched=null,kind=null;
+    for(let len=Math.min(4,s.length-i);len>=1;len--){
+      const c=s.substring(i,i+len),n=c.replace(/͡/g,'').replace(/͜/g,'');
+      if(DB.affricates[c]||DB.affricates[n]){matched=DB.affricates[c]?c:n;kind='affricate';i+=len;break;}
+      if(DB.diphthongs[c]){matched=c;kind='diphthong';i+=len;break;}
+      if(DB.consonants[c]){matched=c;kind='consonant';i+=len;break;}
+      if(DB.vowels[c]){matched=c;kind='vowel';i+=len;break;}
+    }
+    if(matched)tokens.push({sym:matched,kind});
+    else{if(s[i]==='ː'&&tokens.length)tokens.push({...tokens[tokens.length-1]});i++;}
+  }
+  return tokens;
+}
+
+function textToIPA(text){
+  if(!LANG||!LANG.rules)return text;
+  const rules=Object.entries(LANG.rules).sort((a,b)=>b[0].length-a[0].length);
+  let result='',i=0;
+  while(i<text.length){
+    let matched=false;
+    for(const[key,val]of rules){
+      if(text.substring(i,i+key.length)===key){result+=(result?' ':'')+val;i+=key.length;matched=true;break;}
+    }
+    if(!matched)i++;
+  }
+  // postProcess
+  if(LANG.postProcess){
+    for(const rule of LANG.postProcess){
+      try{result=result.replace(new RegExp(rule.pattern,'g'),rule.replace);}catch(e){}
+    }
+  }
+  return result;
+}
+
+function synthSequence(ipaStr,opts={}){
+  const sr=44100,f0=opts.f0||120,vDur=(opts.vDurMs||150)/1000,cDur=(opts.cDurMs||80)/1000,vol=(opts.vol||0.6);
+  const tokens=parseIPA(ipaStr);
+  const eng=new FormantEngine(sr);
+  eng.vol=vol;eng.tf0=f0;eng.f0=f0;eng.rate=0.008;
+  const all=[];
+  for(let ti=0;ti<tokens.length;ti++){
+    const tok=tokens[ti];
+    const nextV=ti+1<tokens.length&&tokens[ti+1].kind==='vowel'?DB.vowels[tokens[ti+1].sym]:null;
+    if(tok.kind==='vowel'){
+      const v=DB.vowels[tok.sym];if(!v)continue;
+      eng.setVowel(v);eng.tVoicing=1;eng.tAsp=0;eng.tFric=0;
+      const n=Math.floor(vDur*sr),buf=eng.synth(n);
+      for(let j=0;j<Math.min(200,n);j++)buf[j]*=j/200;
+      for(let j=0;j<Math.min(200,n);j++)buf[n-1-j]*=j/200;
+      all.push(...buf);
+    }else if(tok.kind==='consonant'){
+      const c=DB.consonants[tok.sym];if(!c)continue;
+      const n=Math.floor(cDur*sr);
+      if(c.type==='stop'){
+        // closure
+        const cl=Math.floor(n*.4);eng.tVoicing=c.voiced?.15:0;eng.tFric=0;eng.tAsp=0;
+        if(c.voiced){eng.tFreq=[150,500,2500,3500,4500];all.push(...eng.synth(cl));}
+        else all.push(...new Float64Array(cl));
+        // burst
+        const bu=Math.floor(.012*sr);eng.tVoicing=0;eng.tFric=.8;eng.setFricFilter(c.burstFreq||1500,c.burstBW||1000);all.push(...eng.synth(bu));
+        // vot
+        if(c.vot>0){const vn=Math.floor(c.vot/1000*sr);eng.tAsp=.3;eng.tFric=.1;all.push(...eng.synth(vn));}
+        // transition
+        if(nextV){
+          let f2L=c.f2Locus||nextV.f2;if(!f2L||f2L===0)f2L=nextV.f2*.85+400;
+          eng.fFreq[0]=200;eng.fFreq[1]=f2L;eng.setVowel(nextV);
+        }
+        eng.tVoicing=1;eng.tAsp=0;eng.tFric=0;const tr=Math.floor(n*.3*sr/sr);all.push(...eng.synth(Math.max(tr,400)));
+      }else if(c.type==='nasal'){
+        eng.tVoicing=1;eng.tAsp=0;eng.tFric=0;
+        eng.fFreq[0]=c.nasalF1||250;eng.fFreq[1]=c.nasalF2||1400;eng.fFreq[2]=c.nasalF3||2500;
+        eng.tFreq[0]=c.nasalF1||250;eng.tFreq[1]=c.nasalF2||1400;eng.tFreq[2]=c.nasalF3||2500;
+        all.push(...eng.synth(Math.floor(n*.6)));
+        if(nextV){eng.setVowel(nextV);all.push(...eng.synth(Math.floor(n*.4)));}
+      }else if(c.type==='fricative'||c.type==='lateral_fricative'){
+        eng.tVoicing=c.voiced?.4:0;eng.tFric=c.noiseAmp||.3;eng.setFricFilter(c.noiseCenter||4000,c.noiseBW||2000);
+        all.push(...eng.synth(Math.floor(n*.6)));
+        if(nextV){eng.setVowel(nextV);eng.tVoicing=1;eng.tFric=0;const t=eng.synth(Math.floor(n*.4));for(let j=0;j<Math.min(200,t.length);j++)t[j]*=j/200;all.push(...t);}
+      }else if(c.type==='approximant'||c.type==='lateral'){
+        eng.tVoicing=1;eng.tAsp=0;eng.tFric=0;
+        eng.fFreq[0]=c.approxF1||350;eng.fFreq[1]=c.approxF2||1300;eng.fFreq[2]=c.approxF3||2500;
+        eng.tFreq[0]=c.approxF1||350;eng.tFreq[1]=c.approxF2||1300;eng.tFreq[2]=c.approxF3||2500;
+        all.push(...eng.synth(Math.floor(n*.4)));
+        if(nextV){eng.setVowel(nextV);all.push(...eng.synth(Math.floor(n*.6)));}
+      }else if(c.type==='tap'){
+        eng.tVoicing=.3;eng.fFreq[0]=c.approxF1||350;eng.fFreq[1]=c.f2Locus||1400;
+        eng.tFreq[0]=c.approxF1||350;eng.tFreq[1]=c.f2Locus||1400;
+        all.push(...eng.synth(Math.floor((c.tapMs||25)/1000*sr)));
+        if(nextV){eng.tVoicing=1;eng.setVowel(nextV);all.push(...eng.synth(Math.floor(n*.7)));}
+      }else if(c.type==='trill'){
+        for(let cy=0;cy<3;cy++){eng.tVoicing=.2;all.push(...eng.synth(Math.floor(n*.13)));eng.tVoicing=1;all.push(...eng.synth(Math.floor(n*.2)));}
+        if(nextV){eng.setVowel(nextV);all.push(...eng.synth(300));}
+      }else{eng.tVoicing=1;all.push(...eng.synth(n));}
+    }else if(tok.kind==='affricate'){
+      const af=DB.affricates[tok.sym];if(!af)continue;
+      const st=DB.consonants[af.stop],fr=DB.consonants[af.fricative];
+      const n=Math.floor(cDur*1.3*sr);
+      // closure
+      eng.tVoicing=st&&st.voiced?.15:0;eng.tFric=0;all.push(...(st&&st.voiced?eng.synth(Math.floor(n*.2)):new Float64Array(Math.floor(n*.2))));
+      // fric
+      if(fr){eng.tVoicing=fr.voiced?.3:0;eng.tFric=(fr.noiseAmp||.3)*.8;eng.setFricFilter(fr.noiseCenter||4000,fr.noiseBW||2000);}
+      all.push(...eng.synth(Math.floor(n*.4)));
+      if(nextV){eng.setVowel(nextV);eng.tVoicing=1;eng.tFric=0;all.push(...eng.synth(Math.floor(n*.4)));}
+    }else if(tok.kind==='diphthong'){
+      const di=DB.diphthongs[tok.sym];if(!di)continue;
+      const sv=DB.vowels[di.start],ev=DB.vowels[di.end];if(!sv||!ev)continue;
+      eng.setVowelNow(sv);eng.tVoicing=1;eng.tFric=0;eng.tAsp=0;
+      const n=Math.floor(vDur*1.5*sr),mid=Math.floor(n/3);
+      const buf=new Float64Array(n);
+      for(let j=0;j<n;j++){if(j===mid)eng.setVowel(ev);buf[j]=eng.tick();}
+      for(let j=0;j<Math.min(200,n);j++){buf[j]*=j/200;buf[n-1-j]*=j/200;}
+      all.push(...buf);
+    }else if(tok.kind==='silence'){
+      eng.tVoicing=0;eng.tFric=0;eng.tAsp=0;all.push(...eng.synth(Math.floor(.05*sr)));
+    }
+  }
+  // fade out
+  const fl=Math.min(all.length,Math.floor(.01*sr));
+  for(let i=0;i<fl;i++)all[all.length-fl+i]*=(1-i/fl);
+  // normalize
+  let mx=0;for(const s of all)mx=Math.max(mx,Math.abs(s));
+  if(mx>.001){const sc=.85/mx;for(let i=0;i<all.length;i++)all[i]*=sc;}
+  return{samples:new Float32Array(all),sampleRate:sr};
+}
+
+// ============================================================
+// WAV ENCODE
+// ============================================================
+function encodeWAV(samples,sr){
+  const n=samples.length,buf=new ArrayBuffer(44+n*2),v=new DataView(buf);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);
+  w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const s=Math.max(-1,Math.min(1,samples[i]));v.setInt16(44+i*2,s<0?s*0x8000:s*0x7FFF,true);}
+  return new Blob([buf],{type:'audio/wav'});
+}
+
+// ============================================================
+// UI
+// ============================================================
+let lastResult=null,audioCtx=null,currentSource=null;
+const $=id=>document.getElementById(id);
+
+function log(msg){const el=$('log');el.textContent+='\n'+msg;el.scrollTop=el.scrollHeight;}
+function status(msg){$('status-bar').textContent=msg;}
+function setProgress(p){$('progress').style.width=p+'%';}
+
+function updatePhonemeUI(){
+  const vt=$('vowel-tags'),ct=$('cons-tags');vt.innerHTML='';ct.innerHTML='';
+  if(!DB)return;
+  let vc=0,cc=0;
+  for(const k of Object.keys(DB.vowels||{})){vt.innerHTML+=`<span class="tag" style="border-color:var(--accent2);color:var(--accent2)">${k}</span>`;vc++;}
+  for(const k of Object.keys(DB.consonants||{})){ct.innerHTML+=`<span class="tag">${k}</span>`;cc++;}
+  for(const k of Object.keys(DB.affricates||{}))cc++;
+  $('phoneme-count').textContent=`${vc}V + ${cc}C`;
+}
+
+function updatePreview(){
+  const mode=$('input-mode').value,text=$('input-text').value;
+  let ipa=text;
+  if(mode==='text')ipa=textToIPA(text);
+  $('ipa-preview').textContent=ipa;
+  $('input-label').textContent=mode==='ipa'?'IPA記号列':'テキスト (自動変換)';
+}
+
+// Slider binding
+for(const[id,fmt]of[['p-f0',v=>v+'Hz'],['p-vdur',v=>v+'ms'],['p-cdur',v=>v+'ms'],['p-trans',v=>v+'ms'],['p-vol',v=>(v/100).toFixed(2)]]){
+  const el=$(id);if(!el)continue;
+  el.oninput=()=>{$('v-'+id.slice(2)).textContent=fmt(+el.value);};
+}
+
+// File loading
+function setupDrop(zoneId,inputId,handler){
+  const zone=$(zoneId),inp=$(inputId);
+  zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('drag-over');});
+  zone.addEventListener('dragleave',()=>zone.classList.remove('drag-over'));
+  zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drag-over');if(e.dataTransfer.files[0])handler(e.dataTransfer.files[0]);});
+  inp.addEventListener('change',e=>{if(e.target.files[0])handler(e.target.files[0]);});
+}
+
+setupDrop('drop-data','file-data',file=>{
+  const r=new FileReader();r.onload=e=>{
+    try{
+      const j=JSON.parse(e.target.result);
+      if(j.vowels)DB.vowels={...DB.vowels,...j.vowels};
+      if(j.consonants)DB.consonants={...DB.consonants,...j.consonants};
+      if(j.affricates)DB.affricates={...DB.affricates,...j.affricates};
+      if(j.diphthongs)DB.diphthongs={...DB.diphthongs,...j.diphthongs};
+      log('[log] data.json 読込完了: V='+Object.keys(DB.vowels).length+' C='+Object.keys(DB.consonants).length);
+      $('loaded-files').innerHTML+=`<span class="file-chip">📦 ${file.name}</span>`;
+      updatePhonemeUI();
+    }catch(err){log('[x] JSON parse error: '+err.message);}
+  };r.readAsText(file);
+});
+
+setupDrop('drop-lang','file-lang',file=>{
+  const r=new FileReader();r.onload=e=>{
+    try{
+      LANG=JSON.parse(e.target.result);
+      log('[log] '+file.name+' 読込完了: '+Object.keys(LANG.rules||{}).length+' ルール');
+      $('loaded-files').innerHTML+=`<span class="file-chip">🌐 ${file.name} (${LANG.meta?.name||'?'})</span>`;
+      $('input-mode').value='text';updatePreview();
+    }catch(err){log('[x] JSON parse error: '+err.message);}
+  };r.readAsText(file);
+});
+
+// Presets
+$('presets').addEventListener('click',e=>{
+  const tag=e.target.closest('.tag');if(!tag)return;
+  $('input-text').value=tag.dataset.ipa;$('input-mode').value='ipa';updatePreview();
+});
+
+$('input-text').addEventListener('input',updatePreview);
+$('input-mode').addEventListener('change',updatePreview);
+
+// Synth & Play
+$('btn-play').addEventListener('click',async()=>{
+  const mode=$('input-mode').value,text=$('input-text').value;
+  let ipa=mode==='text'?textToIPA(text):text;
+  if(!ipa.trim()){status('入力が空です');return;}
+  log('startSynth: /'+ipa+'/');status('Synthesizing...');setProgress(10);
+  $('btn-play').disabled=true;
+
+  await new Promise(r=>setTimeout(r,10)); // yield for UI
+  try{
+    const t0=performance.now();
+    lastResult=synthSequence(ipa,{f0:+$('p-f0').value,vDurMs:+$('p-vdur').value,cDurMs:+$('p-cdur').value,vol:+$('p-vol').value/100});
+    const elapsed=((performance.now()-t0)/1000).toFixed(2);
+    log(`synthComplete: ${(lastResult.samples.length/lastResult.sampleRate).toFixed(2)}秒 (${elapsed}s)`);
+    setProgress(60);status('playing...');
+    drawWaveform(lastResult.samples);
+
+    if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')await audioCtx.resume();
+    const abuf=audioCtx.createBuffer(1,lastResult.samples.length,lastResult.sampleRate);
+    abuf.getChannelData(0).set(lastResult.samples);
+    if(currentSource)try{currentSource.stop();}catch(e){}
+    currentSource=audioCtx.createBufferSource();currentSource.buffer=abuf;currentSource.connect(audioCtx.destination);
+    currentSource.onended=()=>{status('complete');setProgress(100);$('btn-stop').disabled=true;};
+    currentSource.start();$('btn-stop').disabled=false;$('btn-save').disabled=false;
+    setProgress(80);
+  }catch(err){log('error : '+err.message);status('エラー');}
+  $('btn-play').disabled=false;
+});
+
+$('btn-stop').addEventListener('click',()=>{if(currentSource)try{currentSource.stop();}catch(e){}status('停止');$('btn-stop').disabled=true;});
+
+$('btn-save').addEventListener('click',()=>{
+  if(!lastResult)return;
+  const blob=encodeWAV(lastResult.samples,lastResult.sampleRate);
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='formant-synth-'+Date.now()+'.wav';a.click();URL.revokeObjectURL(a.href);
+  log('💾 WAV保存: '+(blob.size/1024).toFixed(1)+'KB');
+});
+
+function drawWaveform(samples){
+  const c=$('waveform'),ctx=c.getContext('2d');c.width=c.clientWidth;c.height=c.clientHeight;
+  const w=c.width,h=c.height;ctx.clearRect(0,0,w,h);
+  const step=Math.max(1,Math.floor(samples.length/w));
+  ctx.strokeStyle='#5b8af5';ctx.lineWidth=1;ctx.beginPath();
+  for(let x=0;x<w;x++){
+    const idx=Math.floor(x*samples.length/w);
+    let mn=1,mx=-1;for(let j=0;j<step;j++){const s=samples[idx+j]||0;mn=Math.min(mn,s);mx=Math.max(mx,s);}
+    const y1=h/2-mx*h/2,y2=h/2-mn*h/2;
+    ctx.moveTo(x,y1);ctx.lineTo(x,y2);
+  }
+  ctx.stroke();
+}
+
+// Init
+updatePhonemeUI();updatePreview();
+</script>
+</body>
+</html>
